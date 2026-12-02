@@ -129,3 +129,10 @@ A mensagem indica explicitamente a abrangência oficial vizinha, o período vige
 **Migração segura:** o novo estado fica em `bot-state/state.json` sob `bordering_initialized` e `bordering_announcements`, independente de `announced_situations`. A primeira publicação válida cria uma linha de base silenciosa: nenhum alerta antigo será enviado como novo. Persistência ocorre após confirmação de cada mensagem. Os dados publicados mantêm a mesma identidade de versão exigida pelo bot.
 
 **Ordem de implantação:** publicar primeiro o PR do `criseclimatica` que gera `bordering_notice_context`; conferir o campo no `dashboard.json`; só depois integrar este PR e acompanhar o primeiro disparo (`dry_run` recomendado). Não é necessário configurar outro token, webhook ou job. Os avisos gerais de mudança de risco e as notificações locais permanecem funcionando como antes.
+
+## C08 — validade efetiva e contrato v5 (02/12/2026)
+
+- O monitor recusa classificação determinada cuja validade terminou, mesmo com publicação HTTP recente. Não recalcula nível, não comunica normalidade por ausência e não avança cursor quando a fonte é recusada. Mantém mensagens históricas explicitamente rotuladas.
+- Contrato v5: cobertura informacional independente, exige consistência de requisitos e não admite verde incompleto. Mensagem já disparada por mudança material ou nível inclui ressalva se cobertura limitada; não cria disparos adicionais pela cobertura.
+- Avaliação dos drivers usa horário real de validação, preservando a hora da publicação para a consolidação/cursor. Aviso limítrofe expirado entre publicação e leitura não é disparado; não ativa aviso futuro que ainda não estava vigente na publicação. Registros sintéticos recusados; relógio dos episódios validado.
+- Compatibilidade com publicação v4 válida e estado durável existente. Sem alteração de cron, grupo, chaves, política de disparo ou envio real de teste. Testar CI offline antes de merge; conferir execução normal posterior. Reversão: revert do commit.

@@ -29,6 +29,7 @@ class Publication:
     dashboard: dict[str, Any]
     history: dict[str, Any]
     publication_at: str
+    evaluated_at: str | None = None
 
 
 def timestamp(value: object) -> datetime:
@@ -74,6 +75,8 @@ def validate_publication(dashboard: dict, history: dict, *, now: datetime | None
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise SourceError("O relógio local precisa ter fuso")
+    if dashboard.get("fixture_mode") or history.get("fixture_mode"):
+        raise SourceError("Publicação de teste recusada")
     if (dashboard.get("kind") != DASHBOARD_KIND or dashboard.get("location_id") != "araquari"
             or dashboard.get("decision_automated") is not False
             or history.get("kind") != HISTORY_KIND or history.get("location_id") != "araquari"):
@@ -92,6 +95,30 @@ def validate_publication(dashboard: dict, history: dict, *, now: datetime | None
     age = now.astimezone(timezone.utc) - timestamp(stamp)
     if age < -timedelta(minutes=5) or age > timedelta(hours=2):
         raise SourceError("Publicação fora da janela de atualidade de duas horas")
+    # A recent publication can contain a classification whose supporting
+    # validity already expired. Do not notify or advance state on that basis.
+    checked = now.astimezone(timezone.utc)
+    if risk["level"] is not None:
+        expires = timestamp(risk.get("valid_until"))
+        if expires <= timestamp(stamp) or expires <= checked:
+            raise SourceError("Validade da classificação consultiva expirada; aguardar nova publicação")
+    elif risk.get("valid_until") is not None:
+        raise SourceError("Classificação indeterminada com validade incompatível")
+    if risk.get("method_version") == "araquari-risk-v5":
+        sufficiency = risk.get("information_sufficiency")
+        if (not isinstance(sufficiency, dict)
+                or sufficiency.get("kind") != "coverage_of_normality_requirements_not_risk_or_probability"
+                or sufficiency.get("evaluated_at") != stamp):
+            raise SourceError("Cobertura informacional incompatível com classificação v5")
+        available = sufficiency.get("available_requirement_ids")
+        missing = sufficiency.get("missing_requirement_ids")
+        if (not isinstance(available, list) or not isinstance(missing, list)
+                or any(not isinstance(x, str) or not x for x in available+missing)
+                or len(set(available+missing)) != len(available)+len(missing)
+                or sufficiency.get("status") != ("limited_monitored_requirements" if missing or not available
+                                                   else "complete_monitored_requirements")
+                or (risk["level"] == "verde" and (missing or not available))):
+            raise SourceError("Requisitos informacionais inconsistentes")
     episodes = history.get("episodes")
     if not isinstance(episodes, list) or not episodes:
         raise SourceError("Histórico de níveis ausente ou vazio")
@@ -106,14 +133,16 @@ def validate_publication(dashboard: dict, history: dict, *, now: datetime | None
                     or not version.startswith("pn13-")):
                 raise SourceError("Estado de histórico não reconhecido pelo monitor")
         seen_at = timestamp(episode.get("first_seen_at"))
-        if seen_at > timestamp(stamp) or (previous_at is not None and seen_at <= previous_at):
+        last_seen = timestamp(episode.get("last_seen_at"))
+        if seen_at > last_seen or last_seen > timestamp(stamp) or (previous_at is not None and seen_at <= previous_at):
             raise SourceError("Episódios fora de ordem temporal")
         previous_at = seen_at
     if episodes[-1]["state"] != (risk["level"] or "partial"):
         raise SourceError("Nível atual diverge do último episódio publicado")
     if not risk.get("method_version"):
         raise SourceError("Versão do método consultivo não informada")
-    return Publication(dashboard=dashboard, history=history, publication_at=stamp)
+    return Publication(dashboard=dashboard, history=history, publication_at=stamp,
+                       evaluated_at=checked.isoformat().replace("+00:00", "Z"))
 
 
 def load_publication(base_url: str = BASE_URL, *, retries: int = 4) -> Publication:
