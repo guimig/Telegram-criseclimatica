@@ -25,10 +25,12 @@ def process(state_path: Path, *, dry_run: bool = False, base_url: str = BASE_URL
     episodes = publication.history["episodes"]
     steps, baseline = plan_steps(state, episodes)
     current_risk = publication.dashboard["risk_classification"]
+    evaluated_at = publication.evaluated_at or publication.publication_at
     events = aggregate_situations(
-        extract_drivers(current_risk, at=publication.publication_at)
+        extract_drivers(current_risk, at=evaluated_at)
     )
-    bordering_events = events_from_dashboard(publication.dashboard, publication.publication_at)
+    bordering_events = events_from_dashboard(publication.dashboard, publication.publication_at,
+                                               evaluated_at=evaluated_at)
     token = os.environ.get("TELEGRAM_TOKEN", "")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
 
@@ -95,7 +97,8 @@ def process(state_path: Path, *, dry_run: bool = False, base_url: str = BASE_URL
             print("[MIGRAÇÃO] Cenários já conhecidos consolidados sem reenvio.")
         elif ready:
             message = format_continuity(
-                current_risk["level"], publication.publication_at, ready)
+                current_risk["level"], publication.publication_at, ready,
+                sufficiency=current_risk.get("information_sufficiency"))
             transmit(message)
             communicated_local.extend(ready[:MAX_EVENTS_IN_MESSAGE])
             state = acknowledge_situations(state, ready, publication.publication_at)

@@ -25,7 +25,7 @@ def publication(level="amarelo", episodes=None):
                  "generated_at": stamp(), "publication_at": stamp(),
                  "risk_classification": {"kind": RISK_KIND, "level": level, "official_level": None,
                                          "method_version": "araquari-risk-v4", "reason": "INMET: tempestade.",
-                                         "generated_at": stamp(), "candidates": []}}
+                                         "generated_at": stamp(), "valid_until": stamp(90) if level else None, "candidates": []}}
     history = {"kind": HISTORY_KIND, "location_id": "araquari", "publication_at": stamp(),
                "generated_at": stamp(), "episodes": rows}
     return validate_publication(dashboard, history, now=NOW)
@@ -128,6 +128,40 @@ class MonitorTests(unittest.TestCase):
             validate_publication(data.dashboard, dict(data.history, publication_at=stamp(-20)), now=NOW)
         with self.assertRaises(SourceError):
             validate_publication(data.dashboard, data.history, now=NOW + timedelta(hours=3))
+
+    def test_fresh_publication_with_expired_classification_refused(self):
+        data=publication()
+        data.dashboard["risk_classification"]["valid_until"]=stamp(5)
+        self.assertEqual(validate_publication(data.dashboard,data.history,now=NOW).evaluated_at,stamp())
+        with self.assertRaisesRegex(SourceError,"expirada"):
+            validate_publication(data.dashboard,data.history,now=NOW+timedelta(minutes=5))
+
+    def test_v5_coverage_explicit_and_never_green_when_incomplete(self):
+        data=publication()
+        risk=data.dashboard["risk_classification"]
+        risk["method_version"]="araquari-risk-v5"
+        with self.assertRaisesRegex(SourceError,"Cobertura informacional"):
+            validate_publication(data.dashboard,data.history,now=NOW)
+        risk["information_sufficiency"]={
+            "kind":"coverage_of_normality_requirements_not_risk_or_probability",
+            "evaluated_at":stamp(),"available_requirement_ids":["warnings"],
+            "missing_requirement_ids":["rain_1h_mm"],"status":"limited_monitored_requirements"}
+        validate_publication(data.dashboard,data.history,now=NOW)
+        self.assertIn("Cobertura informacional limitada",format_transition("verde","amarelo",stamp(),risk))
+        risk["level"]="verde"
+        data.history["episodes"][-1]["state"]="verde"
+        with self.assertRaisesRegex(SourceError,"Requisitos informacionais"):
+            validate_publication(data.dashboard,data.history,now=NOW)
+
+    def test_refuses_fixture_and_inverted_episode_interval(self):
+        data=publication()
+        data.dashboard["fixture_mode"]=True
+        with self.assertRaisesRegex(SourceError,"teste"):
+            validate_publication(data.dashboard,data.history,now=NOW)
+        data.dashboard.pop("fixture_mode")
+        data.history["episodes"][0]["last_seen_at"]=stamp(-51)
+        with self.assertRaisesRegex(SourceError,"ordem temporal"):
+            validate_publication(data.dashboard,data.history,now=NOW)
 
     def test_refuses_history_mismatch(self):
         data = publication()

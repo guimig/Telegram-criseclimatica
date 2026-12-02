@@ -79,13 +79,16 @@ def format_transition(previous: str, current: str, at: str, risk: dict | None,
             lines.extend(["", "Motivo: " + clip(risk.get("reason"), 280)])
     elif historical:
         lines.extend(["", "Detalhes históricos indisponíveis; confira a situação atual no Observatório."])
+    if (not historical and risk and (risk.get("information_sufficiency") or {}).get("status") == "limited_monitored_requirements"
+            and current != "partial"):
+        lines.extend(["", "Cobertura informacional limitada; confira os requisitos e as fontes no Observatório."])
     if current == "partial":
         lines.extend(["", "⚠️ Falta de dados para classificação não significa normalidade."])
     return _compose(lines)
 
 
 def format_continuity(level: str, at: str, new_events: list[Situation],
-                      other_count: int = 0) -> str:
+                      other_count: int = 0, *, sufficiency: dict | None = None) -> str:
     """Atualização material sem confundir continuidade com nova cor."""
     if not new_events:
         raise ValueError("Continuidade exige situação material nova")
@@ -99,6 +102,8 @@ def format_continuity(level: str, at: str, new_events: list[Situation],
         f"Nível consultivo permanece em {name}.",
         f"Atualização: {local_time(at)}",
     ]
+    if (sufficiency or {}).get("status") == "limited_monitored_requirements":
+        lines.extend(["", "Cobertura informacional limitada; confira os requisitos e as fontes no Observatório."])
     return _compose(lines)
 
 

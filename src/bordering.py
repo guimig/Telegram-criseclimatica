@@ -50,7 +50,7 @@ def _phenomenon(value: object) -> str:
     return "outro"
 
 
-def events_from_dashboard(dashboard: dict, at: str) -> list[BorderingEvent] | None:
+def events_from_dashboard(dashboard: dict, at: str, *, evaluated_at: str | None = None) -> list[BorderingEvent] | None:
     context = dashboard.get("bordering_notice_context")
     if context is None:
         return None  # Old site publication: do not start the migration cursor.
@@ -62,7 +62,8 @@ def events_from_dashboard(dashboard: dict, at: str) -> list[BorderingEvent] | No
         raise SourceError("Contexto dos municípios limítrofes inválido")
     if context["status"] == "unavailable":
         return None  # Do not baseline/notify from an unverified initial collection.
-    now = timestamp(at)
+    published_at = timestamp(at)
+    now = max(published_at, timestamp(evaluated_at)) if evaluated_at else published_at
     selected = {}
     for notice in context["notices"]:
         if not isinstance(notice, dict):
@@ -71,7 +72,7 @@ def events_from_dashboard(dashboard: dict, at: str) -> list[BorderingEvent] | No
             start, end = timestamp(notice["start_at"]), timestamp(notice["end_at"])
         except (KeyError, TypeError, ValueError) as exc:
             raise SourceError("Período regional inválido") from exc
-        if not start < end or now >= end or start > now:
+        if not start < end or now >= end or start > published_at:
             continue  # Scheduled or expired warning, never message as ongoing.
         severity = str(notice.get("severity") or "")
         normalized = "".join(
