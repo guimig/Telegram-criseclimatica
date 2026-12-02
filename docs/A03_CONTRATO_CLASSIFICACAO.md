@@ -1,0 +1,5 @@
+# A03 — política de validade publicada (consumidor)
+
+O produtor do Observatório introduz `publication_policy` no produto consultivo v5. Telegram mantém idade máxima de 120 min, tolerância futura de 5 min e validade individual do nível. Quando a política é explícita, deve corresponder exatamente à versão 1 e à semântica de não recalcular níveis; deve existir candidato selecionado com mesmo nível, fundamento, razão e validade. Política incompatível, evidência divergente ou calamidade automática são rejeitadas antes de processar histórico/notificações. Ausência de política aceita o contrato anterior (rollback ou produtor ainda não migrado).
+
+A validade do produto meteorológico contextual não substitui a validade consultiva. Não altera regras de envio, estados, destinatários, cron ou credenciais; não dispara mensagens artificiais. Integração somente após testes do novo consumidor, com produto legado e produtor novo. Reversão por revert do PR.

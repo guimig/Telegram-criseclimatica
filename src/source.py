@@ -21,6 +21,9 @@ NOTIFICATION_MAX_BYTES = 1_000_000
 MANIFEST_MAX_BYTES = 800_000
 HISTORY_KIND = "araquari_assessment_episodes_and_epagri_notice_history"
 RISK_KIND = "consultative_risk_level_not_official_decision"
+RISK_PUBLICATION_POLICY = {"version": 1, "maximum_age_minutes": 120, "future_tolerance_minutes": 5,
+                           "expired_snapshot": "no_automatic_reclassification",
+                           "retained_notices": "separate_unconfirmed_official_context"}
 MULTISOURCE_KIND = "araquari_normalized_evidence_history"
 
 
@@ -103,8 +106,20 @@ def validate_publication(dashboard: dict, history: dict, *, now: datetime | None
             or stamp != history.get("generated_at")
             or stamp != risk.get("generated_at")):
         raise SourceError("Arquivos de publicações diferentes (CDN/cache); aguardar consistência")
+    if "publication_policy" in risk:
+        policy = risk["publication_policy"]
+        if (not isinstance(policy, dict) or policy != RISK_PUBLICATION_POLICY
+                or any(type(policy.get(k)) is not int for k in ("version", "maximum_age_minutes", "future_tolerance_minutes"))
+                or risk["level"] == "roxo"):
+            raise SourceError("Política de validade da classificação publicada incompatível")
+        if risk["level"] is not None:
+            candidates = risk.get("candidates")
+            if (not isinstance(candidates, list) or not any(
+                    isinstance(c, dict) and all(c.get(k) == risk.get(k) for k in ("level", "basis", "reason", "valid_until"))
+                    and isinstance(c.get("evidence"), list) and c["evidence"] for c in candidates)):
+                raise SourceError("Classificação publicada sem evidência selecionada compatível")
     age = now.astimezone(timezone.utc) - timestamp(stamp)
-    if age < -timedelta(minutes=5) or age > timedelta(hours=2):
+    if age < -timedelta(minutes=RISK_PUBLICATION_POLICY["future_tolerance_minutes"]) or age > timedelta(minutes=RISK_PUBLICATION_POLICY["maximum_age_minutes"]):
         raise SourceError("Publicação fora da janela de atualidade de duas horas")
     # A recent publication can contain a classification whose supporting
     # validity already expired. Do not notify or advance state on that basis.

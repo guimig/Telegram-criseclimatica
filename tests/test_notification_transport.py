@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from src.source import (DASHBOARD_KIND, NOTIFICATION_KIND, NOTIFICATION_FLAG, NOTIFICATION_MAX_BYTES,
-                        SourceError, load_publication, validate_publication as real_validate)
+                        SourceError, load_publication, validate_publication as real_validate, RISK_PUBLICATION_POLICY)
 from tests.test_bot import publication, stamp, NOW
 
 
@@ -61,6 +61,27 @@ class NotificationTransportTests(unittest.TestCase):
         data=self.payloads()
         data['notification_context.json']['kind']=DASHBOARD_KIND
         with self.assertRaises(SourceError):self.load(data)
+
+    def test_published_risk_policy_is_checked_without_reclassifying(self):
+        data=self.payloads()
+        risk=data['notification_context.json']['risk_classification']
+        risk['publication_policy']=dict(RISK_PUBLICATION_POLICY)
+        if risk['level'] is not None:
+            risk['basis']='numeric_attention'
+            risk['reason']='Referência observada.'
+            risk['candidates']=[{k:risk[k] for k in ('level','basis','reason','valid_until')}]
+            risk['candidates'][0]['evidence']=[{'source':'Cemaden'}]
+        result,_=self.load(data)
+        self.assertEqual(result.dashboard['risk_classification']['level'],risk['level'])
+        for policy in (None,{}, {**RISK_PUBLICATION_POLICY,'maximum_age_minutes':180},
+                       {**RISK_PUBLICATION_POLICY,'version':True}):
+            bad=deepcopy(data)
+            bad['notification_context.json']['risk_classification']['publication_policy']=policy
+            with self.assertRaisesRegex(SourceError,'Política'):self.load(bad)
+        if risk['level'] is not None:
+            bad=deepcopy(data)
+            bad['notification_context.json']['risk_classification']['candidates'][0]['reason']='Outro fundamento'
+            with self.assertRaisesRegex(SourceError,'evidência selecionada'):self.load(bad)
 
     def test_rejects_malformed_capability_and_context_contract(self):
         for key,value in [('source_kind','foreign'),('fixture_mode',True),('schema_version',2),('bordering_notice_context',{})]:
