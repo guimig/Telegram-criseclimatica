@@ -15,6 +15,10 @@ STATES = frozenset({"verde", "azul", "amarelo", "laranja", "vermelho", "roxo", "
 # Aceitos somente como registros anteriores; nunca sao convertidos em alertas.
 LEGACY_STATES = frozenset({"routine", "technical_attention"})
 DASHBOARD_KIND = "araquari_weather_dashboard_not_official_decision"
+NOTIFICATION_KIND = "araquari_notification_context_not_official_decision"
+NOTIFICATION_FLAG = "notification_context_published"
+NOTIFICATION_MAX_BYTES = 1_000_000
+MANIFEST_MAX_BYTES = 800_000
 HISTORY_KIND = "araquari_assessment_episodes_and_epagri_notice_history"
 RISK_KIND = "consultative_risk_level_not_official_decision"
 MULTISOURCE_KIND = "araquari_normalized_evidence_history"
@@ -77,7 +81,14 @@ def validate_publication(dashboard: dict, history: dict, *, now: datetime | None
         raise SourceError("O relógio local precisa ter fuso")
     if dashboard.get("fixture_mode") or history.get("fixture_mode"):
         raise SourceError("Publicação de teste recusada")
-    if (dashboard.get("kind") != DASHBOARD_KIND or dashboard.get("location_id") != "araquari"
+    kind = dashboard.get("kind")
+    if kind == NOTIFICATION_KIND and (
+            dashboard.get("schema_version") != 1 or dashboard.get("source_kind") != DASHBOARD_KIND
+            or dashboard.get("fixture_mode") is not False
+            or not isinstance(dashboard.get("bordering_notice_context"), dict)
+            or dashboard["bordering_notice_context"].get("checked_at") != dashboard.get("generated_at")):
+        raise SourceError("Contexto compacto de notificações inválido")
+    if (kind not in (DASHBOARD_KIND, NOTIFICATION_KIND) or dashboard.get("location_id") != "araquari"
             or dashboard.get("decision_automated") is not False
             or history.get("kind") != HISTORY_KIND or history.get("location_id") != "araquari"):
         raise SourceError("Contratos ou localidade incompatíveis com o Observatório")
@@ -148,9 +159,30 @@ def validate_publication(dashboard: dict, history: dict, *, now: datetime | None
 def load_publication(base_url: str = BASE_URL, *, retries: int = 4) -> Publication:
     for attempt in range(retries):
         try:
-            dashboard = get_json(base_url, "dashboard.json")
+            manifest = get_json(base_url, "latest.json", max_bytes=MANIFEST_MAX_BYTES)
+            stamp = manifest.get("publication_at")
+            if (manifest.get("schema_version") != 1 or not isinstance(stamp, str)
+                    or manifest.get("generated_at") != stamp
+                    or manifest.get(NOTIFICATION_FLAG, False) not in (True, False)
+                    or type(manifest.get(NOTIFICATION_FLAG, False)) is not bool):
+                raise SourceError("Manifesto de publicação inválido")
+            # The manifest announces the exact transport for this generation.
+            # An announced compact product must not silently degrade to a
+            # different file on error. Legacy rollback has no feature flag.
+            compact = manifest.get(NOTIFICATION_FLAG) is True
+            if compact:
+                dashboard = get_json(base_url, "notification_context.json", max_bytes=NOTIFICATION_MAX_BYTES)
+                if dashboard.get("kind") != NOTIFICATION_KIND:
+                    raise SourceError("Tipo de contexto compacto incompatível")
+            else:
+                dashboard = get_json(base_url, "dashboard.json")
+                if dashboard.get("kind") != DASHBOARD_KIND:
+                    raise SourceError("Tipo de painel legado incompatível")
             history = get_json(base_url, "assessment_history.json")
-            return validate_publication(dashboard, history)
+            publication = validate_publication(dashboard, history)
+            if publication.publication_at != stamp:
+                raise SourceError("Manifesto e produtos de gerações diferentes; aguardar consistência")
+            return publication
         except SourceError:
             if attempt == retries - 1:
                 raise
