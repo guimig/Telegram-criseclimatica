@@ -98,6 +98,7 @@ def validate_publication(dashboard: dict, history: dict, *, now: datetime | None
     risk = dashboard.get("risk_classification")
     if (not isinstance(risk, dict) or risk.get("kind") != RISK_KIND
             or risk.get("official_level") is not None
+            or "level" not in risk
             or risk.get("level") not in (None, *STATES - {"partial"})):
         raise SourceError("Classificação consultiva incompatível com o contrato")
     stamp = dashboard.get("publication_at")

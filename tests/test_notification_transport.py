@@ -83,6 +83,31 @@ class NotificationTransportTests(unittest.TestCase):
             bad['notification_context.json']['risk_classification']['candidates'][0]['reason']='Outro fundamento'
             with self.assertRaisesRegex(SourceError,'evidência selecionada'):self.load(bad)
 
+    def test_explicit_policy_rejects_missing_level_and_expired_candidate(self):
+        data=self.payloads()
+        risk=data['notification_context.json']['risk_classification']
+        risk.update(publication_policy=dict(RISK_PUBLICATION_POLICY),basis='numeric_attention')
+        risk['candidates']=[{**{k:risk[k] for k in ('level','basis','reason','valid_until')},'evidence':[{'source':'Cemaden'}]}]
+        self.assertEqual(self.load(data)[0].dashboard['risk_classification']['level'],'amarelo')
+        bad=deepcopy(data)
+        del bad['notification_context.json']['risk_classification']['level']
+        with self.assertRaises(SourceError):self.load(bad)
+        bad=deepcopy(data)
+        expired=bad['notification_context.json']['risk_classification']
+        expired['valid_until']=expired['candidates'][0]['valid_until']=stamp(-1)
+        with self.assertRaisesRegex(SourceError,'expirada'):self.load(bad)
+        bad=deepcopy(data)
+        extreme=bad['notification_context.json']['risk_classification']
+        extreme['level']=extreme['candidates'][0]['level']='roxo'
+        with self.assertRaisesRegex(SourceError,'Política'):self.load(bad)
+        partial=deepcopy(data)
+        indeterminate=partial['notification_context.json']['risk_classification']
+        indeterminate.update(level=None,valid_until=None,candidates=[])
+        partial['assessment_history.json']['episodes'][-1]['state']='partial'
+        self.assertIsNone(self.load(partial)[0].dashboard['risk_classification']['level'])
+        indeterminate['valid_until']=stamp(30)
+        with self.assertRaisesRegex(SourceError,'indeterminada'):self.load(partial)
+
     def test_rejects_malformed_capability_and_context_contract(self):
         for key,value in [('source_kind','foreign'),('fixture_mode',True),('schema_version',2),('bordering_notice_context',{})]:
             data=self.payloads()
