@@ -12,6 +12,10 @@
       "notified_at": "2026-11-23T13:04:35Z",
       "rank": 30
     },
+    "41a26cfe899a973c7fbeb0b128b9": {
+      "notified_at": "2026-12-05T16:03:14Z",
+      "rank": 10
+    },
     "52c33d6d8bb777f07fc576f41ab7": {
       "notified_at": "2026-11-19T12:34:13Z",
       "rank": 30
@@ -109,12 +113,7 @@
   "last_level": "amarelo",
   "location_id": "araquari",
   "material_initialized": true,
-  "pending_situations": {
-    "41a26cfe899a973c7fbeb0b128b9": {
-      "first_seen_at": "2026-12-05T15:03:31Z",
-      "rank": 10
-    }
-  },
+  "pending_situations": {},
   "schema_version": 1,
   "seen_evidence": {
     "074cbaafbdf5d6695d4732219159": "2026-11-17T03:19:14Z",
