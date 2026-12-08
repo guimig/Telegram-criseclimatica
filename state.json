@@ -12,6 +12,10 @@
       "notified_at": "2026-11-21T18:04:21Z",
       "rank": 15
     },
+    "3a8a900d9a94b8c5add34c34e31d": {
+      "notified_at": "2026-12-08T13:04:35Z",
+      "rank": 20
+    },
     "3e40630e408a8d16ac94da5a9631": {
       "notified_at": "2026-11-23T13:04:35Z",
       "rank": 30
@@ -88,6 +92,10 @@
       "notified_at": "2026-11-17T16:36:31Z",
       "rank": 20
     },
+    "d17634ee54fad41d02d86a060c95": {
+      "notified_at": "2026-12-08T13:04:35Z",
+      "rank": 20
+    },
     "d527685eab0f7f0cabfa77930cd5": {
       "notified_at": "2026-11-19T13:36:07Z",
       "rank": 20
@@ -121,16 +129,7 @@
   "last_level": "amarelo",
   "location_id": "araquari",
   "material_initialized": true,
-  "pending_situations": {
-    "3a8a900d9a94b8c5add34c34e31d": {
-      "first_seen_at": "2026-12-08T12:33:14Z",
-      "rank": 20
-    },
-    "d17634ee54fad41d02d86a060c95": {
-      "first_seen_at": "2026-12-08T12:33:14Z",
-      "rank": 20
-    }
-  },
+  "pending_situations": {},
   "schema_version": 1,
   "seen_evidence": {
     "074cbaafbdf5d6695d4732219159": "2026-11-17T03:19:14Z",
