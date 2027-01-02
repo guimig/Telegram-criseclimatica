@@ -192,7 +192,20 @@
   "last_level": "amarelo",
   "location_id": "araquari",
   "material_initialized": true,
-  "pending_situations": {},
+  "pending_situations": {
+    "0a4bd55d07a5e40cccf93f69ff25": {
+      "first_seen_at": "2027-01-02T16:33:28Z",
+      "rank": 20
+    },
+    "591ddb934a80b6e698a826ad4cbe": {
+      "first_seen_at": "2027-01-02T16:33:28Z",
+      "rank": 20
+    },
+    "70dd09c2251e37e9be4f6a9f0634": {
+      "first_seen_at": "2027-01-02T16:33:28Z",
+      "rank": 20
+    }
+  },
   "schema_version": 1,
   "seen_evidence": {
     "074cbaafbdf5d6695d4732219159": "2026-11-17T03:19:14Z",
